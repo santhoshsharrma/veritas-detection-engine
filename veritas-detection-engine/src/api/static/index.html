@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veritas: AI-content detection demo</title>
+<style>
+  :root { --bg:#0d0d0f; --panel:#17171b; --line:#2a2a31; --text:#eaeaea; --muted:#9a9aa5; --accent:#ff6a1a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 40px 20px 60px; }
+  h1 { margin:0; font-size: 2rem; } h1 span { color:var(--accent); font-size:1rem; margin-left:8px; font-weight:500; }
+  .sub { color:var(--muted); margin: 6px 0 24px; }
+  .drop { display:block; border:2px dashed var(--line); border-radius:12px; padding:28px; text-align:center;
+          color:var(--muted); cursor:pointer; background:var(--panel); }
+  .drop:hover, .drop.over { border-color: var(--accent); color: var(--text); }
+  .drop input { display:none; }
+  textarea { width:100%; height:110px; margin-top:12px; padding:12px; border-radius:12px; border:1px solid var(--line);
+             background:var(--panel); color:var(--text); font:inherit; resize:vertical; }
+  button { margin-top:12px; padding:12px 28px; border:0; border-radius:10px; background:var(--accent); color:#111;
+           font-weight:700; font-size:1rem; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:wait; }
+  #out { margin-top:28px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:22px; }
+  .badge { display:inline-block; padding:6px 14px; border-radius:999px; font-weight:700; }
+  .likely_ai { background:#ff6a1a33; color:#ff9a5c; } .likely_human { background:#2ecc7133; color:#6be39a; }
+  .uncertain { background:#9a9aa533; color:#d0d0d8; }
+  .row { margin-top:16px; } .label { color:var(--muted); font-size:.85rem; display:flex; justify-content:space-between; }
+  .bar { height:8px; background:var(--line); border-radius:99px; overflow:hidden; margin-top:4px; }
+  .bar i { display:block; height:100%; background:var(--accent); }
+  .reason { margin-top:18px; } ul { margin:6px 0 0; padding-left:20px; color:var(--muted); }
+  .tag { color:var(--muted); font-size:.85rem; margin-top:14px; }
+  .warn { margin-top:28px; color:var(--muted); font-size:.85rem; border-top:1px solid var(--line); padding-top:14px; }
+  .err { color:#ff8080; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Veritas <span>AI-content detection demo</span></h1>
+  <p class="sub">Upload an image, paste text, or both. You get one explainable report.</p>
+
+  <form id="form">
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="image/*">
+      <span id="fname">Choose or drop an image</span>
+    </label>
+    <textarea id="text" placeholder="Optional: paste some text (4 or more sentences gives the text signal something to work with)"></textarea>
+    <button id="go" type="submit">Analyze</button>
+  </form>
+
+  <section id="out" hidden>
+    <span class="badge" id="verdict"></span>
+    <div class="row"><div class="label"><span>Evidence strength</span><span id="strength"></span></div><div class="bar"><i id="strengthBar"></i></div></div>
+    <div class="row" id="imgRow"><div class="label"><span>Image detector: P(AI-generated)</span><span id="imgP"></span></div><div class="bar"><i id="imgBar"></i></div></div>
+    <div class="reason" id="reason"></div>
+    <ul id="notes"></ul>
+    <div class="tag" id="meta"></div>
+  </section>
+  <p class="err" id="err"></p>
+
+  <p class="warn">Research prototype. The image detector was trained on a single generator and is unreliable
+  on modern or unseen generators (see the README results). Treat the output as one signal, not a verdict.</p>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const drop = $("drop"), fileInput = $("file");
+  fileInput.addEventListener("change", () => { $("fname").textContent = fileInput.files[0]?.name || "Choose or drop an image"; });
+  ["dragover", "dragenter"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(e => drop.addEventListener(e, () => drop.classList.remove("over")));
+  drop.addEventListener("drop", ev => { ev.preventDefault(); if (ev.dataTransfer.files.length) { fileInput.files = ev.dataTransfer.files; fileInput.dispatchEvent(new Event("change")); } });
+
+  $("form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    $("err").textContent = ""; $("out").hidden = true;
+    const body = new FormData();
+    if (fileInput.files[0]) body.append("file", fileInput.files[0]);
+    if ($("text").value.trim()) body.append("text", $("text").value);
+    if (![...body.keys()].length) { $("err").textContent = "Add an image, some text, or both."; return; }
+    $("go").disabled = true; $("go").textContent = "Analyzing...";
+    const started = performance.now();
+    try {
+      const res = await fetch("/v1/analyze", { method: "POST", body });
+      const data = await res.json();
+      if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Request failed");
+      render(data, Math.round(performance.now() - started));
+    } catch (e) { $("err").textContent = e.message; }
+    $("go").disabled = false; $("go").textContent = "Analyze";
+  });
+
+  function render(d, ms) {
+    $("out").hidden = false;
+    const v = $("verdict"); v.textContent = d.verdict.replace("_", " "); v.className = "badge " + d.verdict;
+    $("strength").textContent = d.confidence.toFixed(2); $("strengthBar").style.width = (d.confidence * 100) + "%";
+    $("imgRow").hidden = d.image_ai_probability === null;
+    if (d.image_ai_probability !== null) { $("imgP").textContent = d.image_ai_probability.toFixed(3); $("imgBar").style.width = (d.image_ai_probability * 100) + "%"; }
+    $("reason").textContent = d.reasoning;
+    const notes = $("notes"); notes.replaceChildren(...d.notes.map(n => Object.assign(document.createElement("li"), { textContent: n })));
+    $("meta").textContent = `Signals used: ${d.signals_used.join(", ") || "none"} | explanation: ${d.explained_by} | ${ms} ms` + (d.served_from_cache ? " | served from cache" : "");
+  }
+</script>
+</body>
+</html>

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import psycopg
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse
 from PIL import Image, UnidentifiedImageError
 
 from src.agent.explain import OllamaExplainer
@@ -117,6 +118,11 @@ def _cache_put(request: Request, fingerprint, text_hash: str, report: dict) -> N
         cache.store(fingerprint, text_hash, request.app.state.config["image_model"]["name"], report)
     except (psycopg.Error, OSError):
         logger.warning("Cache store failed; continuing without it", exc_info=True)
+
+
+@app.get("/", include_in_schema=False)
+def demo_page() -> FileResponse:
+    return FileResponse(Path(__file__).parent / "static" / "index.html")
 
 
 @app.get("/health")

@@ -115,3 +115,9 @@ def test_repeat_upload_is_served_from_cache_and_new_image_is_not():
         assert again.json()["verdict"] == first.json()["verdict"]
         assert other.json()["served_from_cache"] is False
         assert cache.stores == 2
+
+
+def test_demo_page_is_served():
+    with TestClient(app) as client:
+        r = client.get("/")
+        assert r.status_code == 200 and "Veritas" in r.text

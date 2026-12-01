@@ -34,3 +34,14 @@ def test_text_route_computes_signals():
 def test_no_input_is_uncertain():
     out = build_graph().invoke({"text": "", "image_ai_probability": None})
     assert out["verdict"] == "uncertain" and out["confidence"] == 0.0
+
+
+def test_facts_given_to_the_explainer_are_rounded():
+    seen = {}
+
+    class Spy:
+        def explain(self, facts):
+            seen.update(facts)
+
+    build_graph(Spy()).invoke({"text": "", "image_ai_probability": 0.123456})
+    assert seen["image_ai_probability"] == 0.12

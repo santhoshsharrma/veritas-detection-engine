@@ -26,6 +26,7 @@ def build_graph(explainer=None):
         facts = {k: state.get(k) for k in (
             "verdict", "confidence", "image_ai_probability", "burstiness",
             "sentence_count", "text_ai_evidence", "signals_used", "notes")}
+        facts = {k: round(v, 2) if isinstance(v, float) else v for k, v in facts.items()}
         text = explainer.explain(facts) if explainer else None
         return {"reasoning": text or template_explanation(facts),
                 "explained_by": "llm" if text else "template"}

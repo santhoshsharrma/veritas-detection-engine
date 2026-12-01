@@ -3,7 +3,25 @@
 A compound AI system that combines CNN-based visual artifact detection with text signals
 and a LangGraph agent that produces an explainable authenticity report.
 
-> **Status:** early development. See [docs/ROADMAP.md](docs/ROADMAP.md) and [DATA.md](DATA.md).
+> **Status:** working prototype (image detector, agent, cache, Docker, demo page). Chrome extension,
+> video detection and multi-generator training are future work: see [docs/ROADMAP.md](docs/ROADMAP.md).
+> Data sources: [DATA.md](DATA.md).
+
+## Architecture
+```mermaid
+flowchart LR
+    U["Image and/or text"] --> API["FastAPI: POST /v1/analyze"]
+    API --> FP["Image fingerprint"]
+    FP --> C{"pgvector cache hit?"}
+    C -- yes --> REP["Authenticity report"]
+    C -- no --> CNN["EfficientNet-B0 (ONNX, CPU)"]
+    API --> T["Text burstiness"]
+    CNN --> F["Rule-based fusion"]
+    T --> F
+    F --> L["Local LLM explanation (template fallback)"]
+    L --> REP
+    REP --> DB[("PostgreSQL + pgvector")]
+```
 
 ## Results so far (image detector)
 EfficientNet-B0, trained on CIFAKE only (one generator: Stable Diffusion v1.4).
@@ -50,14 +68,20 @@ from the cache carry `served_from_cache: true`. If the database is down the API 
 without the cache.
 
 ## Model weights
-Weights are not in git. Place `image_artifact.onnx` (and `image_artifact.onnx.data`, which must
-stay next to it) in `weights/`. Without them the API still starts; image analysis returns 503.
+Weights are not in git. Download them from the GitHub Release (replace the URL with this repo's):
+```bash
+python scripts/download_weights.py --base-url https://github.com/<user>/veritas-detection-engine/releases/download/v0.1.0
+```
+This puts `image_artifact.onnx` and `image_artifact.onnx.data` (which must stay together) in
+`weights/`. Without them the API still starts; image analysis returns 503.
 
 ## Run with Docker (API + PostgreSQL/pgvector)
 ```bash
 cp .env.example .env        # then set POSTGRES_PASSWORD
 docker compose up --build
 ```
+Then open http://localhost:8000/ for the demo page. The Docker setup reaches Ollama on the host
+(`host.docker.internal:11434`); if it cannot, explanations fall back to the template.
 
 ## Run locally
 ```bash
@@ -66,7 +90,7 @@ pip install -r requirements-dev.txt
 ollama pull llama3.2:3b        # optional; without Ollama the template explanation is used
 uvicorn src.api.main:app --reload
 ```
-Interactive docs: http://localhost:8000/docs
+Demo page: http://localhost:8000/ | Interactive API docs: http://localhost:8000/docs
 
 ```bash
 curl -X POST localhost:8000/v1/analyze -F "file=@photo.jpg" -F "text=Some text to analyse."
@@ -76,3 +100,8 @@ curl -X POST localhost:8000/v1/analyze -F "file=@photo.jpg" -F "text=Some text t
 ```bash
 ruff check . && pytest
 ```
+
+## Future work
+Multi-generator training with held-out-generator evaluation, a paired image-and-text test set to
+measure whether fusion beats the image detector alone, a perplexity signal, a Chrome extension and
+a temporal video detector. See [docs/ROADMAP.md](docs/ROADMAP.md).
