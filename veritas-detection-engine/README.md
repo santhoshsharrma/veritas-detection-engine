@@ -61,9 +61,10 @@ route -> [text signals] -> fuse (deterministic rules) -> explain (LLM, template 
 Repeat uploads skip the CNN and the slow LLM call. Each image gets a 256-dimensional perceptual
 fingerprint (16x16 grayscale thumbnail, mean-subtracted, L2-normalised); a stored report is reused
 when the text matches, the pipeline version matches (`image_model.name`), and the cosine distance
-is at most 0.003. Re-saving, recompressing and resizing the same picture stayed under 0.001 in a
-check on 300 CIFAKE images, while the closest pair of different images was 0.0065. That is a small
-check, not a guarantee. Crops and edited versions are intentionally not matched. Responses served
+is at most 0.0005 (strict on purpose: similar-composition images can be closer than 0.003). On a small check (300 CIFAKE images) re-saving and resizing the same picture moved the
+fingerprint by under 0.001 and the closest different pair was 0.0065, but synthetic images with a
+similar layout came closer than 0.003, so the threshold was tightened. Treat near-duplicate
+matching as best-effort. Crops and edited versions are intentionally not matched. Responses served
 from the cache carry `served_from_cache: true`. If the database is down the API simply runs
 without the cache.
 

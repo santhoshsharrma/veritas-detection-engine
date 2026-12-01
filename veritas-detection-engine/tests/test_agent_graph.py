@@ -1,7 +1,9 @@
 from src.agent.graph import build_graph
 
-TEXT = ("Short. This sentence is a lot longer than the one before it, in fact. Tiny. "
-        "Another medium length sentence goes here today. Ok.")
+TEXT = (
+    "Short. This sentence is a lot longer than the one before it, in fact. Tiny. "
+    "Another medium length sentence goes here today. Ok."
+)
 
 
 class FakeExplainer:
@@ -13,8 +15,7 @@ class FakeExplainer:
 
 
 def test_image_only_uses_llm_explanation_when_available():
-    out = build_graph(FakeExplainer("Because.")).invoke(
-        {"text": "", "image_ai_probability": 0.95})
+    out = build_graph(FakeExplainer("Because.")).invoke({"text": "", "image_ai_probability": 0.95})
     assert out["verdict"] == "likely_ai"
     assert out["reasoning"] == "Because." and out["explained_by"] == "llm"
     assert "burstiness" not in out  # text node was skipped

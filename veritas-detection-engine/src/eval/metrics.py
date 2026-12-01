@@ -3,6 +3,7 @@
 Convention: label 1 = AI-generated (positive class), 0 = real.
 False positive = a real image flagged as AI, which is the costly error for a trust-and-safety tool.
 """
+
 import numpy as np
 
 
@@ -20,7 +21,10 @@ def binary_metrics(y_true, y_prob, threshold: float = 0.5) -> dict:
     precision, recall = div(tp, tp + fp), div(tp, tp + fn)
     return {
         "threshold": threshold,
-        "tp": tp, "tn": tn, "fp": fp, "fn": fn,
+        "tp": tp,
+        "tn": tn,
+        "fp": fp,
+        "fn": fn,
         "accuracy": div(tp + tn, tp + tn + fp + fn),
         "precision": precision,
         "recall": recall,

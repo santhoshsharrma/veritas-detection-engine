@@ -1,4 +1,5 @@
 """Lightweight text signals used as inputs to the agent."""
+
 import re
 import statistics
 

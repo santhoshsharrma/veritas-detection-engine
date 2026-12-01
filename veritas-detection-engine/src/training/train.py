@@ -40,8 +40,10 @@ def train(model, train_loader, val_loader, device, epochs=3, lr=3e-4, ckpt_path=
         m = binary_metrics(labels, probs)
         auc = roc_auc(labels, probs)
         history.append({"epoch": epoch, "train_loss": running / n, "val_auc": auc, **m})
-        print(f"epoch {epoch}: loss {running / n:.4f} | val acc {m['accuracy']:.4f} "
-              f"fpr {m['fpr']:.4f} auc {auc:.4f}")
+        print(
+            f"epoch {epoch}: loss {running / n:.4f} | val acc {m['accuracy']:.4f} "
+            f"fpr {m['fpr']:.4f} auc {auc:.4f}"
+        )
         if auc > best_auc:
             best_auc = auc
             torch.save(model.state_dict(), ckpt_path)

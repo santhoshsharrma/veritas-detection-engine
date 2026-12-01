@@ -33,8 +33,10 @@ def test_same_picture_recompressed_or_resized_is_within_the_cache_distance():
 
 
 def test_different_pictures_are_far_apart():
-    assert _distance(image_fingerprint(_photo_like(1)),
-                     image_fingerprint(_photo_like(2))) > 10 * MAX_DISTANCE
+    assert (
+        _distance(image_fingerprint(_photo_like(1)), image_fingerprint(_photo_like(2)))
+        > 10 * MAX_DISTANCE
+    )
 
 
 def test_flat_image_is_not_fingerprinted():

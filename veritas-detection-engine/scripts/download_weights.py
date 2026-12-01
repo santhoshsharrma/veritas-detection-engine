@@ -3,6 +3,7 @@
     python scripts/download_weights.py \
         --base-url https://github.com/<user>/<repo>/releases/download/v0.1.0
 """
+
 import argparse
 import os
 import sys
@@ -28,7 +29,9 @@ def main() -> None:
             continue
         url = f"{args.base_url.rstrip('/')}/{name}"
         print("downloading", url)
-        urllib.request.urlretrieve(url, target)
+        part = target.with_suffix(target.suffix + ".part")
+        urllib.request.urlretrieve(url, part)
+        part.replace(target)  # only a complete download gets the real name
     print("done")
 
 

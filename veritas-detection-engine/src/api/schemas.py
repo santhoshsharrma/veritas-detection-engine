@@ -32,6 +32,7 @@ class ImageAnalysis(BaseModel):
     threshold: float
     detector: str
     note: str = (
-        "Single-generator CNN: strong on its training distribution, unreliable on unseen "
-        "generators (see README results). Treat as one signal, not a verdict."
+        "This detector has not yet been validated across diverse, unseen AI generators. "
+        "Its probability is a model estimate, not proof of image origin. "
+        "Treat it as one signal, not a verdict."
     )

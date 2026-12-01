@@ -6,13 +6,15 @@ Measured on 300 CIFAKE images (upscaled to 256 px): re-JPEG at quality 50, 0.5x 
 resizes all stayed below 0.001 cosine distance; the closest pair of DIFFERENT images was 0.0065.
 It does not match crops or edits, by design.
 """
+
 import numpy as np
 from PIL import Image
 
 FINGERPRINT_DIM = 256
-# Cache match threshold (cosine distance): well above the re-save/resize noise (<0.001) and
-# well below the closest pair of different images (0.0065).
-MAX_DISTANCE = 0.003
+# Cache match threshold (cosine distance). Deliberately strict: a false match returns another
+# image's verdict. Plain-background / similar-composition images (studio portraits, product
+# shots) land within 0.003 of each other, so 0.003 was unsafe.
+MAX_DISTANCE = 0.0005
 _GRID = 16
 _MIN_NORM = 16.0  # images with (almost) no structure, e.g. a flat colour, are not fingerprinted
 

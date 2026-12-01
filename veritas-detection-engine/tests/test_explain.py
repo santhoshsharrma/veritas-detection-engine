@@ -1,7 +1,13 @@
 from src.agent.explain import OllamaExplainer, template_explanation
 
-FACTS = {"verdict": "likely_ai", "confidence": 0.62, "image_ai_probability": 0.91,
-         "burstiness": None, "sentence_count": None, "notes": ["A caveat."]}
+FACTS = {
+    "verdict": "likely_ai",
+    "confidence": 0.62,
+    "image_ai_probability": 0.91,
+    "burstiness": None,
+    "sentence_count": None,
+    "notes": ["A caveat."],
+}
 
 
 def test_template_mentions_verdict_probability_and_notes():
@@ -79,8 +85,7 @@ def test_prompt_gives_the_model_a_plain_description_of_the_image_score():
     assert describe_image_score(0.95).startswith("high")
     assert describe_image_score(0.05).startswith("low")
     assert describe_image_score(0.44).startswith("middle")
-    prompt = build_prompt({"verdict": "uncertain", "confidence": 0.1,
-                           "image_ai_probability": 0.44})
+    prompt = build_prompt({"verdict": "uncertain", "confidence": 0.1, "image_ai_probability": 0.44})
     assert "middle (0.44)" in prompt and "image_ai_probability" not in prompt
 
 

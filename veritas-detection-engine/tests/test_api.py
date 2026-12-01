@@ -6,8 +6,10 @@ from PIL import Image
 
 from src.api.main import app, get_detector
 
-TEXT = ("Short. This sentence is a lot longer than the one before it, in fact. Tiny. "
-        "Another medium length sentence goes here today. Ok.")
+TEXT = (
+    "Short. This sentence is a lot longer than the one before it, in fact. Tiny. "
+    "Another medium length sentence goes here today. Ok."
+)
 
 
 class FakeDetector:

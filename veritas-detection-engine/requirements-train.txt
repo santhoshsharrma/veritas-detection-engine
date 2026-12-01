@@ -1,7 +1,5 @@
-# Installed on Kaggle/Colab only (training), not needed to run the API
 torch
-torchvision
+transformers
 scikit-learn
 pandas
-matplotlib
-onnx
+tqdm

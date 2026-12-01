@@ -35,12 +35,19 @@ def fuse(image_p: float | None, text_evidence: float | None) -> dict:
 
     notes: list[str] = []
     if not signals:
-        return {"verdict": "uncertain", "confidence": 0.0, "signals_used": [],
-                "notes": ["No usable signal: provide an image or a longer text."]}
+        return {
+            "verdict": "uncertain",
+            "confidence": 0.0,
+            "signals_used": [],
+            "notes": ["No usable signal: provide an image or a longer text."],
+        }
 
     if "image" in signals:
-        notes.append("The image detector was trained on one generator and is unreliable on "
-                     "unseen generators.")
+          notes.append(
+        "The image detector has not yet been validated across diverse, unseen "
+        "AI generators. Its reliability outside the evaluated distribution "
+        "is unknown."
+    )
 
     weights = {"image": IMAGE_WEIGHT, "text": TEXT_WEIGHT}
     score = sum(weights[k] * v for k, v in signals.items()) / sum(weights[k] for k in signals)
@@ -49,26 +56,40 @@ def fuse(image_p: float | None, text_evidence: float | None) -> dict:
 
     if "image" not in signals:
         notes.append("Text statistics alone are not strong enough for a verdict.")
-        return {"verdict": "uncertain", "confidence": min(confidence, 0.3),
-                "signals_used": used, "notes": notes}
+        return {
+            "verdict": "uncertain",
+            "confidence": min(confidence, 0.3),
+            "signals_used": used,
+            "notes": notes,
+        }
 
     if len(signals) == 1:
         if signals["image"] <= HUMAN_THRESHOLD:
             notes.append(
                 "No AI artifacts were detected, but this detector misses most images from "
                 "generators it was not trained on, so a low score does not show the image "
-                "is human-made.")
-            return {"verdict": "uncertain", "confidence": min(confidence, 0.3),
-                    "signals_used": used, "notes": notes}
+                "is human-made."
+            )
+            return {
+                "verdict": "uncertain",
+                "confidence": min(confidence, 0.3),
+                "signals_used": used,
+                "notes": notes,
+            }
         confidence = min(confidence, SINGLE_SIGNAL_CONFIDENCE_CAP)
     else:
         img, txt = signals["image"], signals["text"]
         if (img >= AI_THRESHOLD and txt <= HUMAN_THRESHOLD) or (
-                img <= HUMAN_THRESHOLD and txt >= AI_THRESHOLD):
+            img <= HUMAN_THRESHOLD and txt >= AI_THRESHOLD
+        ):
             notes.append("The image and text signals strongly disagree.")
             capped = min(confidence, DISAGREEMENT_CONFIDENCE_CAP)
-            return {"verdict": "uncertain", "confidence": capped,
-                    "signals_used": used, "notes": notes}
+            return {
+                "verdict": "uncertain",
+                "confidence": capped,
+                "signals_used": used,
+                "notes": notes,
+            }
 
     if score >= AI_THRESHOLD:
         verdict = "likely_ai"

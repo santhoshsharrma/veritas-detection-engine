@@ -1,0 +1,10 @@
+{
+  "n_test": 120,
+  "accuracy": 0.9,
+  "auc": 0.9508,
+  "mode": "in_distribution",
+  "n_train": 480,
+  "warning": "Single AI generator: in-distribution only. Do NOT present as generalisation.",
+  "n_images": 600,
+  "n_skipped_unreadable": 0
+}

@@ -5,6 +5,7 @@ Run from the repo root:
 
 --data-root must be the folder that directly contains train/ and test/.
 """
+
 import argparse
 import json
 import subprocess
@@ -39,8 +40,17 @@ def main():
 
     manifest = Path("data/cifake_manifest.csv")
     if not manifest.exists():
-        subprocess.run([sys.executable, "scripts/make_manifest.py", "--root", str(args.data_root),
-                        "--out", str(manifest)], check=True)
+        subprocess.run(
+            [
+                sys.executable,
+                "scripts/make_manifest.py",
+                "--root",
+                str(args.data_root),
+                "--out",
+                str(manifest),
+            ],
+            check=True,
+        )
     train_rows, val_rows, test_rows = split_rows(read_manifest(manifest))
     print("train/val/test:", len(train_rows), len(val_rows), len(test_rows))
 
@@ -65,8 +75,12 @@ def main():
 
     model.load_state_dict(torch.load(ckpt, map_location=device))
     probs, labels = predict(model, test_dl, device)
-    result = {**binary_metrics(labels, probs), "auc": roc_auc(labels, probs),
-              "ece": expected_calibration_error(labels, probs), "input_size": size}
+    result = {
+        **binary_metrics(labels, probs),
+        "auc": roc_auc(labels, probs),
+        "ece": expected_calibration_error(labels, probs),
+        "input_size": size,
+    }
     print(json.dumps(result, indent=2))
     Path("results/cifake_baseline.json").write_text(json.dumps(result, indent=2))
     export_onnx(model, "weights/image_artifact.onnx", size=size)

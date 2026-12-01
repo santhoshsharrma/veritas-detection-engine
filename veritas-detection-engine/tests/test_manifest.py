@@ -5,8 +5,15 @@ def _rows():
     rows = []
     for split, n in (("train", 100), ("test", 20)):
         for label in (0, 1):
-            rows += [{"image_path": f"{split}/{label}/{i}.jpg", "label": label,
-                      "source_generator": "x", "split": split} for i in range(n)]
+            rows += [
+                {
+                    "image_path": f"{split}/{label}/{i}.jpg",
+                    "label": label,
+                    "source_generator": "x",
+                    "split": split,
+                }
+                for i in range(n)
+            ]
     return rows
 
 

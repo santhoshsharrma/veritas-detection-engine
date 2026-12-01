@@ -5,6 +5,7 @@ backbone's 224x224 input. Serving must reproduce that exactly, so every image (a
 any format) is first shrunk to 32x32 and passed through a JPEG quality-75 round trip. That also
 removes file format (PNG vs JPEG) as a shortcut, which GenImage-style data would otherwise leak.
 """
+
 import io
 
 import numpy as np
