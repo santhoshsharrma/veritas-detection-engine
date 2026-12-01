@@ -29,7 +29,9 @@ route -> [text signals] -> fuse (deterministic rules) -> explain (LLM, template 
 
 - **The verdict is rule-based, not LLM-generated.** Fusion weights the image detector (0.75)
   and a text burstiness heuristic (0.25), caps confidence when only one signal exists, and returns
-  `uncertain` when the signals strongly disagree or when only text is available.
+  `uncertain` when the signals strongly disagree or when only text is available. A low image score
+  alone also yields `uncertain`: in the GenImage evaluation the detector missed most Midjourney
+  and BigGAN images, so "nothing detected" does not mean "human-made".
 - **The LLM only explains.** A local model (Ollama) rephrases the facts into a short explanation.
   If it is unavailable or returns something unusable, a deterministic template is used, and the
   response says which one produced the text (`explained_by`).
@@ -37,11 +39,27 @@ route -> [text signals] -> fuse (deterministic rules) -> explain (LLM, template 
   evaluation yet showing that fusion improves on the image detector alone. That needs a paired
   image-and-text test set, which is future work.
 
+## Report cache (PostgreSQL + pgvector)
+Repeat uploads skip the CNN and the slow LLM call. Each image gets a 256-dimensional perceptual
+fingerprint (16x16 grayscale thumbnail, mean-subtracted, L2-normalised); a stored report is reused
+when the text matches, the pipeline version matches (`image_model.name`), and the cosine distance
+is at most 0.003. Re-saving, recompressing and resizing the same picture stayed under 0.001 in a
+check on 300 CIFAKE images, while the closest pair of different images was 0.0065. That is a small
+check, not a guarantee. Crops and edited versions are intentionally not matched. Responses served
+from the cache carry `served_from_cache: true`. If the database is down the API simply runs
+without the cache.
+
 ## Model weights
 Weights are not in git. Place `image_artifact.onnx` (and `image_artifact.onnx.data`, which must
 stay next to it) in `weights/`. Without them the API still starts; image analysis returns 503.
 
-## Run
+## Run with Docker (API + PostgreSQL/pgvector)
+```bash
+cp .env.example .env        # then set POSTGRES_PASSWORD
+docker compose up --build
+```
+
+## Run locally
 ```bash
 python -m venv .venv && .venv\Scripts\activate
 pip install -r requirements-dev.txt

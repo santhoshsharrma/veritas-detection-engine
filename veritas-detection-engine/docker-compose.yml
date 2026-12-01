@@ -9,6 +9,11 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./scripts/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
   api:
     build: .
     env_file: .env
@@ -18,7 +23,9 @@ services:
     ports: ["8000:8000"]
     volumes:
       - ./weights:/app/weights:ro   # model weights are not baked into the image
-    depends_on: [db]
+    depends_on:
+      db:
+        condition: service_healthy
     extra_hosts: ["host.docker.internal:host-gateway"]
 volumes:
   pgdata:

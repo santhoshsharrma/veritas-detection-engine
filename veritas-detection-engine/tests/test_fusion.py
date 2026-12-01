@@ -11,8 +11,10 @@ def test_image_only_high_is_ai_but_confidence_is_capped():
     assert out["verdict"] == "likely_ai" and out["confidence"] <= 0.8
 
 
-def test_image_only_low_is_human():
-    assert fuse(0.02, None)["verdict"] == "likely_human"
+def test_image_only_low_is_uncertain_because_the_detector_misses_unseen_generators():
+    out = fuse(0.02, None)
+    assert out["verdict"] == "uncertain" and out["confidence"] <= 0.3
+    assert any("misses" in n for n in out["notes"])
 
 
 def test_image_only_middle_is_uncertain():

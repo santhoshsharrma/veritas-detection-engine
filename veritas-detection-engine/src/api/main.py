@@ -1,9 +1,11 @@
+import hashlib
 import io
 import logging
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import psycopg
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from PIL import Image, UnidentifiedImageError
 
@@ -11,6 +13,8 @@ from src.agent.explain import OllamaExplainer
 from src.agent.graph import build_graph
 from src.api.schemas import AnalyzeRequest, AuthenticityReport, ImageAnalysis, TextSignals
 from src.config import load_agent_config, load_config
+from src.database.fingerprint import image_fingerprint
+from src.database.vector_store import ReportCache
 from src.vision.onnx_infer import ImageArtifactDetector
 
 logger = logging.getLogger("veritas")
@@ -42,6 +46,16 @@ async def lifespan(app: FastAPI):
             timeout=llm["timeout_seconds"],
         )
     app.state.graph = build_graph(explainer)
+
+    app.state.cache = None
+    if os.getenv("VERITAS_CACHE", "on").lower() != "off":
+        try:
+            cache = ReportCache.from_env()
+            cache.ensure_schema()
+            app.state.cache = cache
+            logger.info("Report cache enabled (PostgreSQL + pgvector)")
+        except (psycopg.Error, OSError):
+            logger.warning("Database unreachable; running without the report cache")
     yield
 
 
@@ -84,10 +98,32 @@ def _report(request: Request, text: str, image_probability: float | None) -> Aut
         reasoning=out["reasoning"], explained_by=out["explained_by"])
 
 
+def _cache_get(request: Request, fingerprint, text_hash: str) -> dict | None:
+    cache = getattr(request.app.state, "cache", None)
+    if cache is None or fingerprint is None:
+        return None
+    try:
+        return cache.lookup(fingerprint, text_hash, request.app.state.config["image_model"]["name"])
+    except (psycopg.Error, OSError):
+        logger.warning("Cache lookup failed; continuing without it", exc_info=True)
+        return None
+
+
+def _cache_put(request: Request, fingerprint, text_hash: str, report: dict) -> None:
+    cache = getattr(request.app.state, "cache", None)
+    if cache is None or fingerprint is None:
+        return
+    try:
+        cache.store(fingerprint, text_hash, request.app.state.config["image_model"]["name"], report)
+    except (psycopg.Error, OSError):
+        logger.warning("Cache store failed; continuing without it", exc_info=True)
+
+
 @app.get("/health")
 def health(request: Request) -> dict:
     return {"status": "ok",
-            "image_model_loaded": getattr(request.app.state, "detector", None) is not None}
+            "image_model_loaded": getattr(request.app.state, "detector", None) is not None,
+            "cache_enabled": getattr(request.app.state, "cache", None) is not None}
 
 
 @app.post("/v1/analyze/image", response_model=ImageAnalysis)
@@ -124,7 +160,17 @@ def analyze(
         raise HTTPException(status_code=400, detail="Provide an image, text, or both.")
     if has_text and len(text) > MAX_TEXT_CHARS:
         raise HTTPException(status_code=413, detail="Text longer than 20,000 characters.")
-    probability = None
+    clean_text = text.strip() if has_text else ""
+    probability = fingerprint = None
+    text_hash = hashlib.sha256(clean_text.encode()).hexdigest() if has_text else ""
     if file is not None:
-        probability = get_detector(request).predict_ai_probability(_read_image(file))
-    return _report(request, text if has_text else "", probability)
+        detector = get_detector(request)
+        image = _read_image(file)
+        fingerprint = image_fingerprint(image)
+        cached = _cache_get(request, fingerprint, text_hash)
+        if cached is not None:
+            return AuthenticityReport(**{**cached, "served_from_cache": True})
+        probability = detector.predict_ai_probability(image)
+    report = _report(request, clean_text, probability)
+    _cache_put(request, fingerprint, text_hash, report.model_dump())
+    return report

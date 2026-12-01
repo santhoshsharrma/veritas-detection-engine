@@ -53,6 +53,13 @@ def fuse(image_p: float | None, text_evidence: float | None) -> dict:
                 "signals_used": used, "notes": notes}
 
     if len(signals) == 1:
+        if signals["image"] <= HUMAN_THRESHOLD:
+            notes.append(
+                "No AI artifacts were detected, but this detector misses most images from "
+                "generators it was not trained on, so a low score does not show the image "
+                "is human-made.")
+            return {"verdict": "uncertain", "confidence": min(confidence, 0.3),
+                    "signals_used": used, "notes": notes}
         confidence = min(confidence, SINGLE_SIGNAL_CONFIDENCE_CAP)
     else:
         img, txt = signals["image"], signals["text"]

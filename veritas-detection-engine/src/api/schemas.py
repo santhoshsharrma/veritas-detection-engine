@@ -23,6 +23,7 @@ class AuthenticityReport(BaseModel):
     notes: list[str] = []
     reasoning: str
     explained_by: Literal["llm", "template"]
+    served_from_cache: bool = False
 
 
 class ImageAnalysis(BaseModel):

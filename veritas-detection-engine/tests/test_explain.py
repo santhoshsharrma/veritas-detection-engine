@@ -55,3 +55,39 @@ def test_explainer_rejects_empty_or_malformed_replies():
             assert explainer.explain(FACTS) is None
         finally:
             server.shutdown()
+
+
+def test_chatty_preamble_is_removed():
+    from src.agent.explain import clean_reply
+
+    raw = "Here is a 2-3 sentence explanation of the verdict:\n\nThe image looks AI-made."
+    assert clean_reply(raw) == "The image looks AI-made."
+    assert clean_reply("Just one line.") == "Just one line."
+    assert clean_reply("Looks AI.\nSecond line.") == "Looks AI.\nSecond line."
+
+
+def test_prompt_renames_confidence_to_evidence_strength():
+    from src.agent.explain import build_prompt
+
+    prompt = build_prompt({"verdict": "uncertain", "confidence": 0.3})
+    assert "evidence_strength" in prompt and '"confidence"' not in prompt
+
+
+def test_prompt_gives_the_model_a_plain_description_of_the_image_score():
+    from src.agent.explain import build_prompt, describe_image_score
+
+    assert describe_image_score(0.95).startswith("high")
+    assert describe_image_score(0.05).startswith("low")
+    assert describe_image_score(0.44).startswith("middle")
+    prompt = build_prompt({"verdict": "uncertain", "confidence": 0.1,
+                           "image_ai_probability": 0.44})
+    assert "middle (0.44)" in prompt and "image_ai_probability" not in prompt
+
+
+def test_reply_with_invented_claims_is_rejected():
+    server, _ = _serve(b'{"response": "This may indicate a false positive."}')
+    try:
+        explainer = OllamaExplainer(f"http://127.0.0.1:{server.server_port}", "m", timeout=5)
+        assert explainer.explain(FACTS) is None
+    finally:
+        server.shutdown()

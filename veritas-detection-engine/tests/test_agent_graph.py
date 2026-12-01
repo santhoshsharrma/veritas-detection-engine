@@ -22,7 +22,7 @@ def test_image_only_uses_llm_explanation_when_available():
 
 def test_falls_back_to_template_when_llm_returns_nothing():
     out = build_graph(FakeExplainer(None)).invoke({"text": "", "image_ai_probability": 0.05})
-    assert out["verdict"] == "likely_human" and out["explained_by"] == "template"
+    assert out["verdict"] == "uncertain" and out["explained_by"] == "template"
 
 
 def test_text_route_computes_signals():

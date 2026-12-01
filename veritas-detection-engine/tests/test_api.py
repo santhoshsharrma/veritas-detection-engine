@@ -1,5 +1,6 @@
 import io
 
+import numpy as np
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -75,3 +76,42 @@ def test_combined_endpoint_image_and_text_uses_both_signals():
         body = client.post("/v1/analyze", files={"file": png}, data={"text": TEXT}).json()
         assert body["signals_used"] == ["image", "text"]
         assert body["text_signals"]["sentence_count"] == 5
+
+
+class FakeCache:
+    """In-memory stand-in for ReportCache."""
+
+    def __init__(self):
+        self.items, self.stores = {}, 0
+
+    @staticmethod
+    def _key(fp, text_hash, version):
+        return np.asarray(fp).round(3).tobytes(), text_hash, version
+
+    def lookup(self, fp, text_hash, version):
+        return self.items.get(self._key(fp, text_hash, version))
+
+    def store(self, fp, text_hash, version, report):
+        self.items[self._key(fp, text_hash, version)] = report
+        self.stores += 1
+
+
+def _textured_png(seed: int) -> bytes:
+    rng = np.random.default_rng(seed)
+    buf = io.BytesIO()
+    Image.fromarray(rng.integers(0, 256, (64, 64, 3), dtype=np.uint8)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def test_repeat_upload_is_served_from_cache_and_new_image_is_not():
+    with TestClient(app) as client:
+        client.app.state.detector = FakeDetector()
+        client.app.state.cache = cache = FakeCache()
+        first = client.post("/v1/analyze", files={"file": ("a.png", _textured_png(1), "image/png")})
+        again = client.post("/v1/analyze", files={"file": ("a.png", _textured_png(1), "image/png")})
+        other = client.post("/v1/analyze", files={"file": ("b.png", _textured_png(2), "image/png")})
+        assert first.json()["served_from_cache"] is False
+        assert again.json()["served_from_cache"] is True
+        assert again.json()["verdict"] == first.json()["verdict"]
+        assert other.json()["served_from_cache"] is False
+        assert cache.stores == 2
