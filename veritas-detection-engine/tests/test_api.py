@@ -5,6 +5,9 @@ from PIL import Image
 
 from src.api.main import app, get_detector
 
+TEXT = ("Short. This sentence is a lot longer than the one before it, in fact. Tiny. "
+        "Another medium length sentence goes here today. Ok.")
+
 
 class FakeDetector:
     def predict_ai_probability(self, image):
@@ -46,3 +49,29 @@ def test_image_endpoint_with_fake_detector():
             assert client.post("/v1/analyze/image", files={"file": huge}).status_code == 413
     finally:
         app.dependency_overrides.clear()
+
+
+def test_text_only_report_is_uncertain_and_uses_template():
+    with TestClient(app) as client:
+        body = client.post("/v1/analyze/text", json={"text": TEXT}).json()
+        assert body["verdict"] == "uncertain" and body["explained_by"] == "template"
+        assert body["text_signals"]["sentence_count"] == 5
+
+
+def test_combined_endpoint_image_only_and_validation():
+    with TestClient(app) as client:
+        client.app.state.detector = FakeDetector()
+        png = ("a.png", _png_bytes(), "image/png")
+        body = client.post("/v1/analyze", files={"file": png}).json()
+        assert body["verdict"] == "likely_ai" and body["signals_used"] == ["image"]
+        assert body["text_signals"] is None
+        assert client.post("/v1/analyze").status_code == 400
+
+
+def test_combined_endpoint_image_and_text_uses_both_signals():
+    with TestClient(app) as client:
+        client.app.state.detector = FakeDetector()
+        png = ("a.png", _png_bytes(), "image/png")
+        body = client.post("/v1/analyze", files={"file": png}, data={"text": TEXT}).json()
+        assert body["signals_used"] == ["image", "text"]
+        assert body["text_signals"]["sentence_count"] == 5

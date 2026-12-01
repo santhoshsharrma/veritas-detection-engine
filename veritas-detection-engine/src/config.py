@@ -15,3 +15,7 @@ def load_config(path: str | None = None) -> dict:
     if override:
         cfg["image_model"]["onnx_path"] = override
     return cfg
+
+
+def load_agent_config(path: str = "configs/agent_config.yaml") -> dict:
+    return yaml.safe_load(Path(path).read_text())

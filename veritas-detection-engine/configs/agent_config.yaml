@@ -1,5 +1,4 @@
 llm:
-  model: llama3.2:3b
+  model: llama3.2:3b      # override with the LLM_MODEL environment variable
   temperature: 0.1
-report:
-  max_reasoning_sentences: 4
+  timeout_seconds: 45     # the first request is slow while Ollama loads the model

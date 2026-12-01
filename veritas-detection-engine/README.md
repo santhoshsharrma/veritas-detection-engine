@@ -20,20 +20,38 @@ cannot leak the label. The model flagged 12.4% of GenImage real photos as AI; th
 the shift from natively tiny CIFAR-10 images to downscaled photos. A single-generator detector
 does not generalise, which motivates the multi-signal design.
 
+## How the agent decides
+`POST /v1/analyze` accepts an image, text, or both and returns one authenticity report.
+
+```
+route -> [text signals] -> fuse (deterministic rules) -> explain (LLM, template fallback)
+```
+
+- **The verdict is rule-based, not LLM-generated.** Fusion weights the image detector (0.75)
+  and a text burstiness heuristic (0.25), caps confidence when only one signal exists, and returns
+  `uncertain` when the signals strongly disagree or when only text is available.
+- **The LLM only explains.** A local model (Ollama) rephrases the facts into a short explanation.
+  If it is unavailable or returns something unusable, a deterministic template is used, and the
+  response says which one produced the text (`explained_by`).
+- **Limitations:** weights and thresholds are hand-set and not yet calibrated; there is no
+  evaluation yet showing that fusion improves on the image detector alone. That needs a paired
+  image-and-text test set, which is future work.
+
 ## Model weights
 Weights are not in git. Place `image_artifact.onnx` (and `image_artifact.onnx.data`, which must
-stay next to it) in `weights/`. Without them the API still starts; `/v1/analyze/image` returns 503.
+stay next to it) in `weights/`. Without them the API still starts; image analysis returns 503.
 
 ## Run
 ```bash
 python -m venv .venv && .venv\Scripts\activate
 pip install -r requirements-dev.txt
+ollama pull llama3.2:3b        # optional; without Ollama the template explanation is used
 uvicorn src.api.main:app --reload
 ```
 Interactive docs: http://localhost:8000/docs
 
 ```bash
-curl -X POST localhost:8000/v1/analyze/image -F "file=@photo.jpg"
+curl -X POST localhost:8000/v1/analyze -F "file=@photo.jpg" -F "text=Some text to analyse."
 ```
 
 ## Tests

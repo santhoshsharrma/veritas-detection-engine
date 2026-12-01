@@ -5,6 +5,8 @@ from pydantic import BaseModel, Field
 
 class TextSignals(BaseModel):
     burstiness: float = Field(ge=0)
+    sentence_count: int = 0
+    ai_evidence: float | None = None  # heuristic 0-1 score; None if the text was too short
     perplexity: float | None = None
 
 
@@ -13,11 +15,14 @@ class AnalyzeRequest(BaseModel):
 
 
 class AuthenticityReport(BaseModel):
-    verdict: str  # "likely_ai" | "likely_human" | "uncertain"
+    verdict: Literal["likely_ai", "likely_human", "uncertain"]
     confidence: float = Field(ge=0, le=1)
     image_ai_probability: float | None = None
     text_signals: TextSignals | None = None
+    signals_used: list[str] = []
+    notes: list[str] = []
     reasoning: str
+    explained_by: Literal["llm", "template"]
 
 
 class ImageAnalysis(BaseModel):
