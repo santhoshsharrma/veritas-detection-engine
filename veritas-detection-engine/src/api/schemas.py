@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -16,3 +18,14 @@ class AuthenticityReport(BaseModel):
     image_ai_probability: float | None = None
     text_signals: TextSignals | None = None
     reasoning: str
+
+
+class ImageAnalysis(BaseModel):
+    ai_probability: float = Field(ge=0, le=1)
+    label: Literal["likely_ai", "likely_real"]
+    threshold: float
+    detector: str
+    note: str = (
+        "Single-generator CNN: strong on its training distribution, unreliable on unseen "
+        "generators (see README results). Treat as one signal, not a verdict."
+    )

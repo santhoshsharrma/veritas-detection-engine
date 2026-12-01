@@ -16,6 +16,8 @@ services:
       POSTGRES_HOST: db
       OLLAMA_BASE_URL: http://host.docker.internal:11434
     ports: ["8000:8000"]
+    volumes:
+      - ./weights:/app/weights:ro   # model weights are not baked into the image
     depends_on: [db]
     extra_hosts: ["host.docker.internal:host-gateway"]
 volumes:
